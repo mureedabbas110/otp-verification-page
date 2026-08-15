@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secure OTP Verification</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+<!-- EmailJS Browser SDK v4 -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+<style>
+:root{
+  --bg:#060713;
+  --bg2:#0d1021;
+  --card:rgba(15,19,39,.68);
+  --card2:rgba(255,255,255,.035);
+  --line:rgba(255,255,255,.11);
+  --line2:rgba(255,255,255,.06);
+  --text:#f7f8ff;
+  --muted:#98a0bb;
+  --soft:#6b728b;
+  --primary:#7668ff;
+  --primary2:#aa9fff;
+  --cyan:#46e2cb;
+  --danger:#ff617d;
+  --gold:#d8b45a;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:24px;
+  overflow:hidden;
+  color:var(--text);
+  font-family:"DM Sans",sans-serif;
+  background:
+    radial-gradient(70vw 50vw at 6% -4%, rgba(118,104,255,.18), transparent 62%),
+    radial-gradient(45vw 36vw at 97% 100%, rgba(70,226,203,.12), transparent 62%),
+    linear-gradient(140deg,var(--bg2) 0%,var(--bg) 68%);
+}
+
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.017) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.017) 1px,transparent 1px);
+  background-size:48px 48px;
+  mask-image:radial-gradient(ellipse 75% 75% at 50% 50%,#000 0%,transparent 82%);
+  animation:gridDrift 20s linear infinite alternate;
+}
+@keyframes gridDrift{
+  from{transform:translateY(0)}
+  to{transform:translateY(-20px)}
+}
+
+.ambient{
+  position:fixed;
+  border-radius:50%;
+  pointer-events:none;
+  filter:blur(70px);
+  z-index:-1;
+  opacity:.35;
+}
+.ambient.one{
+  width:420px;height:420px;left:-170px;top:-165px;
+  background:radial-gradient(circle,rgba(118,104,255,.78),transparent 68%);
+  animation:orbOne 16s ease-in-out infinite;
+}
+.ambient.two{
+  width:420px;height:420px;right:-180px;bottom:-180px;
+  background:radial-gradient(circle,rgba(70,226,203,.62),transparent 68%);
+  animation:orbTwo 20s ease-in-out infinite;
+}
+@keyframes orbOne{50%{transform:translate(65px,38px) scale(1.08)}}
+@keyframes orbTwo{50%{transform:translate(-55px,-40px) scale(1.12)}}
+
+.page{
+  width:min(1120px,100%);
+  display:grid;
+  grid-template-columns:minmax(260px,.92fr) minmax(380px,470px);
+  align-items:stretch;
+  gap:28px;
+  animation:pageIn .9s var(--ease) both;
+}
+@keyframes pageIn{
+  from{opacity:0;transform:translateY(22px) scale(.985)}
+  to{opacity:1;transform:none}
+}
+
+.visual-panel{
+  position:relative;
+  overflow:hidden;
+  min-height:670px;
+  border:1px solid var(--line2);
+  border-radius:32px;
+  padding:34px;
+  background:
+    radial-gradient(circle at 60% 30%,rgba(118,104,255,.15),transparent 28%),
+    linear-gradient(160deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+  backdrop-filter:blur(20px);
+}
+.visual-panel::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:
+    radial-gradient(circle at 20% 85%,rgba(70,226,203,.08),transparent 25%),
+    radial-gradient(circle at 90% 10%,rgba(170,159,255,.08),transparent 25%);
+  pointer-events:none;
+}
+.visual-header{
+  position:relative;
+  z-index:2;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+.live-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:7px 11px;
+  border-radius:999px;
+  color:#dce1f0;
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.07em;
+  text-transform:uppercase;
+  border:1px solid rgba(255,255,255,.08);
+  background:rgba(255,255,255,.028);
+}
+.live-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--cyan);
+  box-shadow:0 0 0 0 rgba(70,226,203,.45);
+  animation:livePulse 1.8s infinite;
+}
+@keyframes livePulse{
+  70%{box-shadow:0 0 0 8px rgba(70,226,203,0)}
+  100%{box-shadow:0 0 0 0 rgba(70,226,203,0)}
+}
+
+.visual-copy{
+  position:relative;
+  z-index:2;
+  margin-top:62px;
+  max-width:420px;
+}
+.visual-copy .eyebrow{
+  color:var(--primary2);
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  margin-bottom:14px;
+}
+.visual-copy h2{
+  font:600 clamp(35px,4vw,60px)/.98 "Space Grotesk",sans-serif;
+  letter-spacing:-.055em;
+  margin-bottom:18px;
+}
+.visual-copy p{
+  max-width:370px;
+  color:var(--muted);
+  font-size:14px;
+  line-height:1.75;
+}
+
+.security-orbit{
+  position:absolute;
+  left:50%;
+  top:57%;
+  width:360px;
+  height:360px;
+  transform:translate(-50%,-50%);
+}
+.ring{
+  position:absolute;
+  left:50%;top:50%;
+  border:1px solid rgba(170,159,255,.18);
+  border-radius:50%;
+  transform:translate(-50%,-50%);
+}
+.ring.r1{width:170px;height:170px;animation:spinSlow 16s linear infinite}
+.ring.r2{width:250px;height:250px;border-color:rgba(70,226,203,.14);animation:spinReverse 22s linear infinite}
+.ring.r3{width:340px;height:340px;border-color:rgba(255,255,255,.07);animation:spinSlow 32s linear infinite}
+.ring::after{
+  content:"";
+  position:absolute;
+  width:7px;height:7px;border-radius:50%;
+  left:50%;top:-4px;
+  background:var(--primary2);
+  box-shadow:0 0 16px var(--primary);
+}
+.r2::after{background:var(--cyan);box-shadow:0 0 16px var(--cyan);top:auto;bottom:-4px}
+.r3::after{background:rgba(255,255,255,.7);box-shadow:0 0 14px rgba(255,255,255,.25);left:auto;right:20%;top:auto;bottom:10%}
+@keyframes spinSlow{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes spinReverse{to{transform:translate(-50%,-50%) rotate(-360deg)}}
+
+.orbit-core{
+  position:absolute;
+  left:50%;top:50%;
+  transform:translate(-50%,-50%);
+  width:118px;height:118px;
+  display:grid;place-items:center;
+  border-radius:36px;
+  background:linear-gradient(145deg,rgba(118,104,255,.34),rgba(62,53,150,.18));
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:
+    0 0 0 12px rgba(118,104,255,.035),
+    0 0 50px rgba(118,104,255,.15),
+    0 30px 70px rgba(0,0,0,.4);
+  backdrop-filter:blur(16px);
+  animation:coreFloat 4s ease-in-out infinite;
+}
+@keyframes coreFloat{50%{transform:translate(-50%,-53%) scale(1.02)}}
+.orbit-core svg{width:45px;height:45px;filter:drop-shadow(0 0 12px rgba(170,159,255,.25))}
+
+.feature-stack{
+  position:absolute;
+  z-index:2;
+  left:34px;right:34px;bottom:30px;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+}
+.feature{
+  padding:13px 12px;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:14px;
+  background:rgba(255,255,255,.025);
+  transition:transform .25s var(--ease),background .25s ease,border-color .25s ease;
+}
+.feature:hover{
+  transform:translateY(-5px);
+  background:rgba(255,255,255,.05);
+  border-color:rgba(255,255,255,.13);
+}
+.feature b{display:block;font-size:12px;margin-bottom:4px}
+.feature span{color:var(--soft);font-size:10.5px}
+
+.card{
+  position:relative;
+  overflow:hidden;
+  min-height:670px;
+  display:flex;
+  align-items:center;
+  padding:38px 36px 34px;
+  border-radius:32px;
+  background:
+    linear-gradient(180deg,rgba(19,24,48,.84),rgba(10,13,27,.90));
+  border:1px solid var(--line);
+  box-shadow:
+    0 40px 110px rgba(0,0,0,.58),
+    0 0 0 1px rgba(255,255,255,.018) inset;
+  backdrop-filter:blur(26px) saturate(145%);
+  transition:transform .45s var(--ease),box-shadow .45s ease,border-color .3s ease;
+}
+.card:hover{
+  transform:translateY(-5px);
+  border-color:rgba(255,255,255,.15);
+  box-shadow:
+    0 48px 120px rgba(0,0,0,.68),
+    0 0 55px rgba(118,104,255,.12);
+}
+.card::before{
+  content:"";
+  position:absolute;
+  width:230px;height:230px;
+  right:-120px;top:-120px;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(118,104,255,.18),transparent 65%);
+  pointer-events:none;
+}
+.card::after{
+  content:"";
+  position:absolute;
+  width:220px;height:220px;
+  left:-130px;bottom:-140px;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(70,226,203,.11),transparent 65%);
+  pointer-events:none;
+}
+
+.form-view,.success{
+  width:100%;
+  position:relative;
+  z-index:2;
+}
+.brand{
+  width:62px;height:62px;
+  margin:0 auto 22px;
+  border-radius:20px;
+  display:grid;place-items:center;
+  position:relative;
+  background:linear-gradient(145deg,#9a8dff,#5649dd);
+  box-shadow:
+    0 18px 36px rgba(118,104,255,.34),
+    0 0 0 1px rgba(255,255,255,.13) inset;
+  transition:transform .35s var(--ease),box-shadow .35s ease;
+}
+.brand:hover{
+  transform:translateY(-6px) rotate(-3deg) scale(1.05);
+  box-shadow:0 23px 45px rgba(118,104,255,.45),0 0 30px rgba(118,104,255,.16);
+}
+.brand::before{
+  content:"";
+  position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(115deg,transparent 26%,rgba(255,255,255,.24) 50%,transparent 71%);
+  transform:translateX(-120%);
+  transition:transform .75s var(--ease);
+}
+.brand:hover::before{transform:translateX(120%)}
+.icon{width:28px;height:28px;position:relative;z-index:1}
+
+.title{
+  text-align:center;
+  font:600 29px/1.12 "Space Grotesk",sans-serif;
+  letter-spacing:-.04em;
+  margin-bottom:10px;
+  animation:fadeUp .7s var(--ease) .12s both;
+}
+.subtitle{
+  max-width:355px;
+  margin:0 auto;
+  color:var(--muted);
+  text-align:center;
+  font-size:14px;
+  line-height:1.7;
+  animation:fadeUp .7s var(--ease) .2s both;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+#emailStep{margin-top:26px}
+.field-label{
+  display:block;
+  margin:0 0 9px;
+  color:#bec5d9;
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.email-wrap{position:relative}
+.email-input{
+  width:100%;height:56px;
+  padding:0 16px 0 48px;
+  border-radius:15px;
+  border:1px solid var(--line);
+  outline:none;
+  color:var(--text);
+  background:rgba(255,255,255,.03);
+  font:500 14px "DM Sans",sans-serif;
+  transition:border-color .25s ease,box-shadow .25s ease,background .25s ease,transform .25s var(--ease);
+}
+.email-input::placeholder{color:#636b82}
+.email-input:hover{border-color:rgba(255,255,255,.16)}
+.email-input:focus{
+  transform:translateY(-2px);
+  border-color:var(--primary);
+  background:rgba(118,104,255,.055);
+  box-shadow:0 0 0 4px rgba(118,104,255,.11),0 12px 30px rgba(118,104,255,.10);
+}
+.email-icon{
+  position:absolute;left:16px;top:50%;
+  transform:translateY(-50%);
+  width:18px;height:18px;color:#858da6;
+}
+
+.send-btn,.verify-btn{
+  position:relative;
+  width:100%;height:56px;
+  margin-top:12px;
+  overflow:hidden;
+  border:0;border-radius:15px;
+  color:#fff;
+  background:linear-gradient(135deg,#887bff,#5b4fe4);
+  box-shadow:0 18px 32px -15px rgba(118,104,255,.78);
+  cursor:pointer;
+  font:700 14px "DM Sans",sans-serif;
+  transition:transform .22s var(--ease),box-shadow .22s ease,opacity .2s ease;
+}
+.send-btn::before,.verify-btn::before{
+  content:"";
+  position:absolute;
+  inset:-100% -20%;
+  background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.27) 50%,transparent 59%);
+  transform:translateX(-70%) rotate(8deg);
+  transition:transform .85s var(--ease);
+}
+.send-btn:hover:not(:disabled),.verify-btn:hover:not(:disabled){
+  transform:translateY(-3px);
+  box-shadow:0 24px 42px -14px rgba(118,104,255,.93);
+}
+.send-btn:hover::before,.verify-btn:hover::before{transform:translateX(70%) rotate(8deg)}
+.send-btn:active:not(:disabled),.verify-btn:active:not(:disabled){transform:scale(.985)}
+button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.btn-text{position:relative;z-index:1}
+.loader{
+  position:absolute;
+  left:50%;top:50%;
+  width:19px;height:19px;
+  margin:-9.5px 0 0 -9.5px;
+  border:2px solid rgba(255,255,255,.3);
+  border-top-color:#fff;
+  border-radius:50%;
+  display:none;
+  animation:spin .7s linear infinite;
+}
+.loading .btn-text{opacity:0}
+.loading .loader{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.message{
+  min-height:20px;
+  margin-top:8px;
+  text-align:center;
+  font-size:12px;
+  opacity:0;
+  transform:translateY(-5px);
+  transition:opacity .25s var(--ease),transform .25s var(--ease);
+}
+.message.show{opacity:1;transform:none}
+.message.error{color:var(--danger)}
+.message.success{color:var(--cyan)}
+
+.otp-section{
+  display:none;
+  animation:sectionIn .5s var(--ease) both;
+}
+.otp-section.show{display:block}
+@keyframes sectionIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+.email-preview{
+  text-align:center;
+  margin-top:24px;
+  color:var(--muted);
+  font-size:12.5px;
+}
+.email-preview b{color:#eceffd;font-weight:600}
+
+.otp-row{
+  position:relative;
+  display:flex;
+  gap:10px;
+  margin:22px 0 8px;
+}
+.otp-box{
+  width:calc((100% - 50px)/6);
+  height:60px;
+  border-radius:15px;
+  border:1px solid var(--line);
+  outline:none;
+  color:white;
+  text-align:center;
+  background:rgba(255,255,255,.03);
+  font:700 22px "Space Grotesk",sans-serif;
+  caret-color:var(--primary2);
+  transition:transform .21s var(--ease),border-color .25s ease,box-shadow .25s ease,background .25s ease;
+}
+.otp-box:hover{
+  transform:translateY(-4px);
+  border-color:rgba(255,255,255,.18);
+}
+.otp-box:focus{
+  transform:translateY(-5px) scale(1.035);
+  border-color:var(--primary);
+  background:rgba(118,104,255,.07);
+  box-shadow:
+    0 0 0 4px rgba(118,104,255,.10),
+    0 16px 35px rgba(118,104,255,.14);
+}
+.otp-box.filled{
+  border-color:rgba(118,104,255,.50);
+  background:rgba(118,104,255,.055);
+}
+.otp-box.pop{animation:otpPop .26s var(--ease)}
+@keyframes otpPop{
+  0%{transform:scale(1)}
+  45%{transform:scale(1.11)}
+  100%{transform:scale(1)}
+}
+
+.meta-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-top:18px;
+  color:var(--muted);
+  font-size:12px;
+}
+.timer{color:#dce0ee;font:600 12px "Space Grotesk",sans-serif}
+.resend{
+  background:none;border:0;
+  color:var(--primary2);
+  font:700 12px "DM Sans",sans-serif;
+  cursor:pointer;
+  transition:color .2s ease,transform .2s ease,text-shadow .2s ease;
+}
+.resend:hover{
+  color:#c0b8ff;
+  transform:translateY(-1px);
+  text-shadow:0 0 14px rgba(118,104,255,.42);
+}
+.change{
+  display:block;
+  margin-top:18px;
+  color:#626a83;
+  font-size:12px;
+  text-align:center;
+  text-decoration:none;
+  transition:color .2s ease,transform .2s ease;
+}
+.change:hover{color:#adb4c9;transform:translateY(-1px)}
+
+.success{
+  display:none;
+  text-align:center;
+}
+.success.show{display:block;animation:fadeUp .55s var(--ease) both}
+.success-ring{
+  width:84px;height:84px;
+  margin:0 auto 22px;
+  display:grid;place-items:center;
+  border-radius:50%;
+  border:1px solid rgba(70,226,203,.20);
+  background:rgba(70,226,203,.08);
+  box-shadow:0 0 0 0 rgba(70,226,203,.13);
+  animation:successPop .55s var(--ease),successGlow 2.2s .6s ease-in-out infinite;
+}
+@keyframes successPop{
+  from{opacity:0;transform:scale(.55)}
+  65%{opacity:1;transform:scale(1.08)}
+  to{transform:scale(1)}
+}
+@keyframes successGlow{
+  50%{box-shadow:0 0 0 13px rgba(70,226,203,.05),0 0 28px rgba(70,226,203,.12)}
+}
+.success h2{
+  margin-bottom:9px;
+  font:600 24px "Space Grotesk",sans-serif;
+  letter-spacing:-.03em;
+}
+.success p{
+  color:var(--muted);
+  font-size:13.5px;
+  line-height:1.7;
+}
+
+.security-foot{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  margin-top:17px;
+  color:#5e657b;
+  font-size:10.5px;
+}
+.security-foot svg{width:13px;height:13px;color:var(--cyan)}
+
+@media(max-width:880px){
+  body{overflow:auto}
+  .page{grid-template-columns:1fr;max-width:520px}
+  .visual-panel{display:none}
+  .card{min-height:auto}
+}
+@media(max-width:500px){
+  body{padding:12px}
+  .card{padding:30px 18px 28px;border-radius:24px}
+  .title{font-size:24px}
+  .otp-row{gap:7px}
+  .otp-box{
+    height:53px;
+    border-radius:12px;
+    font-size:19px;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.001ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.001ms!important;
+  }
+}
+
+/* Enhanced visual interactions */
+.eyebrow::before{content:"🛡️";display:inline-block;margin-right:7px;transform:translateY(1px)}
+.live-pill{transition:transform .25s var(--ease),border-color .25s ease,background .25s ease,box-shadow .25s ease}
+.live-pill:hover{border-color:rgba(70,226,203,.25);background:rgba(70,226,203,.05);transform:translateY(-2px);box-shadow:0 8px 22px rgba(70,226,203,.08)}
+.feature{position:relative;overflow:hidden}
+.feature::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 35%,rgba(255,255,255,.06) 50%,transparent 65%);transform:translateX(-120%);transition:transform .65s var(--ease)}
+.feature:hover::after{transform:translateX(120%)}
+.feature b::before{display:inline-block;margin-right:6px}
+.feature:nth-child(1) b::before{content:"🔐"}
+.feature:nth-child(2) b::before{content:"🔢"}
+.feature:nth-child(3) b::before{content:"⏱️"}
+.field-label::before{content:"✉️";margin-right:6px}
+.send-btn .btn-text::before,.verify-btn .btn-text::before{margin-right:8px}
+.send-btn .btn-text::before{content:"📨"}
+.verify-btn .btn-text::before{content:"✅"}
+.email-preview::before{content:"📬";margin-right:6px}
+.resend::before{content:"🔄";margin-right:5px}
+.change::before{content:"✏️ "}
+.security-foot::before{content:"✨"}
+
+.access-banner{
+  margin:0 auto 20px;width:fit-content;padding:7px 13px;border-radius:999px;
+  display:flex;align-items:center;gap:7px;border:1px solid rgba(70,226,203,.20);
+  background:rgba(70,226,203,.06);color:#b9fff2;font-size:11px;font-weight:700;
+  letter-spacing:.07em;text-transform:uppercase;animation:bannerDrop .55s var(--ease) both
+}
+.access-banner .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px rgba(70,226,203,.7);animation:livePulse 1.6s infinite}
+@keyframes bannerDrop{from{opacity:0;transform:translateY(-10px) scale(.95)}to{opacity:1;transform:none}}
+
+.success-badge{font-size:46px;line-height:1;margin-bottom:15px;filter:drop-shadow(0 0 18px rgba(70,226,203,.25));animation:badgeBounce .7s var(--ease) .12s both}
+@keyframes badgeBounce{from{opacity:0;transform:translateY(15px) scale(.6) rotate(-8deg)}65%{opacity:1;transform:translateY(-4px) scale(1.08) rotate(3deg)}to{transform:none}}
+.success h2::after{content:" 🎉"}
+.success p strong{color:#eafff9}
+.success-actions{display:flex;justify-content:center;gap:9px;margin-top:20px;flex-wrap:wrap}
+.success-chip{padding:8px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025);color:#aeb5cb;font-size:10.5px;transition:transform .2s var(--ease),border-color .2s ease,background .2s ease}
+.success-chip:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.045)}
+.success-glow{position:absolute;width:240px;height:240px;border-radius:50%;left:50%;top:40%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(70,226,203,.13),transparent 67%);pointer-events:none;animation:successHalo 2.5s ease-in-out infinite}
+@keyframes successHalo{0%,100%{transform:translate(-50%,-50%) scale(.85);opacity:.45}50%{transform:translate(-50%,-50%) scale(1.12);opacity:.9}}
+.celebrate{position:fixed;pointer-events:none;z-index:100;font-size:20px;animation:celebrateFloat 1.5s var(--ease) forwards}
+@keyframes celebrateFloat{0%{opacity:0;transform:translate3d(0,20px,0) scale(.5) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translate3d(var(--x),var(--y),0) scale(1.25) rotate(var(--r))}}
+</style>
+</head>
+
+<body>
+
+<div class="ambient one"></div>
+<div class="ambient two"></div>
+
+<main class="page">
+
+  <section class="visual-panel">
+    <div class="visual-header">
+      <div class="live-pill"><span class="live-dot"></span> Secure Verification</div>
+      <div style="color:#666d82;font-size:11px;letter-spacing:.08em;text-transform:uppercase">AES • OTP</div>
+    </div>
+
+    <div class="visual-copy">
+      <div class="eyebrow">One-time security layer</div>
+      <h2>Your identity.<br>Protected.</h2>
+      <p>
+        A cinematic verification experience designed to make security
+        feel effortless — fast, elegant, and trustworthy.
+      </p>
+    </div>
+
+    <div class="security-orbit" aria-hidden="true">
+      <div class="ring r1"></div>
+      <div class="ring r2"></div>
+      <div class="ring r3"></div>
+      <div class="orbit-core">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M12 3 5 6v5c0 4.5 2.7 8 7 9.7 4.3-1.7 7-5.2 7-9.7V6l-7-3Z"
+                stroke="#f7f8ff" stroke-width="1.4"/>
+          <path d="m8.6 12 2.1 2.1 4.7-4.8" stroke="#46e2cb"
+                stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="feature-stack">
+      <div class="feature">
+        <b>Encrypted</b>
+        <span>Protected flow</span>
+      </div>
+      <div class="feature">
+        <b>6 Digits</b>
+        <span>One-time code</span>
+      </div>
+      <div class="feature">
+        <b>05:00</b>
+        <span>Code lifetime</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="form-view" id="formView">
+
+      <div class="brand" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2.5 4.5 5.7V11c0 5 3.1 9.2 7.5 10.5C16.4 20.2 19.5 16 19.5 11V5.7L12 2.5Z"
+                fill="white" fill-opacity=".96"/>
+          <path d="m8.7 12 2.15 2.15 4.55-4.7" stroke="#5b4fe4"
+                stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <h1 class="title">Verify Your Identity</h1>
+      <p class="subtitle" id="subtitle">
+        Enter your email and we'll send you a secure 6-digit verification code.
+      </p>
+      <div style="text-align:center;margin-top:12px;font-size:10.5px;color:#767f97;">✨ Demo mode • Local OTP verification</div>
+
+      <div id="emailStep">
+        <label class="field-label" for="email">Email address</label>
+
+        <div class="email-wrap">
+          <svg class="email-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 6.5h16v11H4z" stroke="currentColor" stroke-width="1.7"/>
+            <path d="m5.2 7.7 6.8 5.1 6.8-5.1" stroke="currentColor"
+                  stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <input id="email" class="email-input" type="email"
+                 placeholder="you@example.com" autocomplete="email">
+        </div>
+
+        <button class="send-btn" id="sendBtn" type="button">
+          <span class="btn-text">Send Verification Code</span>
+          <span class="loader" aria-hidden="true"></span>
+        </button>
+<div class="message" id="emailMessage" role="alert" aria-live="polite"></div>
+      </div>
+
+      <div class="otp-section" id="otpSection">
+        <div class="email-preview">Code sent to <b id="emailPreview"></b></div>
+
+        <div class="otp-row" id="otpRow" aria-label="6 digit verification code">
+          <input class="otp-box" maxlength="1" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 1">
+          <input class="otp-box" maxlength="1" inputmode="numeric" autocomplete="off" aria-label="Digit 2">
+          <input class="otp-box" maxlength="1" inputmode="numeric" autocomplete="off" aria-label="Digit 3">
+          <input class="otp-box" maxlength="1" inputmode="numeric" autocomplete="off" aria-label="Digit 4">
+          <input class="otp-box" maxlength="1" inputmode="numeric" autocomplete="off" aria-label="Digit 5">
+          <input class="otp-box" maxlength="1" inputmode="numeric" autocomplete="off" aria-label="Digit 6">
+        </div>
+
+        <div class="message" id="otpMessage" role="alert" aria-live="polite"></div>
+
+        <button class="verify-btn" id="verifyBtn" type="button" disabled>
+          <span class="btn-text">Verify Code</span>
+          <span class="loader" aria-hidden="true"></span>
+        </button>
+
+        <div class="meta-row">
+          <span id="timerLabel">Code expires in <span class="timer" id="timer">05:00</span></span>
+          <button class="resend" id="resendBtn" type="button" disabled>Resend Code</button>
+        </div>
+
+        <a href="#" class="change" id="changeEmail">← Change email</a>
+      </div>
+    </div>
+
+    <div class="success" id="successView">
+      <div class="access-banner"><span class="dot"></span> Access granted • Secure session</div>
+      <div class="success-glow" aria-hidden="true"></div>
+      <div class="success-badge" aria-hidden="true">🎉</div>
+      <div class="success-ring">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+          <path d="m5 12.5 4.2 4.2L19 7" stroke="#46e2cb" stroke-width="2.7"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2>Verification Successful</h2>
+      <p>
+        <strong>Verification complete!</strong><br>
+        🔓 Access granted — you're safely inside. 🚀
+      </p>
+      <div class="success-actions">
+        <span class="success-chip">🛡️ Verified</span>
+        <span class="success-chip">✨ Protected</span>
+        <span class="success-chip">🚀 Ready to continue</span>
+      </div>
+    </div>
+
+    <div class="security-foot">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M12 3 5 6v5c0 4.5 2.7 8 7 9.7 4.3-1.7 7-5.2 7-9.7V6l-7-3Z"
+              stroke="currentColor" stroke-width="1.7"/>
+      </svg>
+      Secure verification • Code valid for 5 minutes
+    </div>
+  </section>
+
+</main>
+</body>
+<script>
+/* ============================================================
+   EMAILJS CONFIGURATION
+   Replace these 3 values with your EmailJS dashboard values.
+============================================================ */
+const EMAILJS_PUBLIC_KEY  = "Y707dWculCARAr2BW";
+const EMAILJS_SERVICE_ID  = "service_lzesr7d";
+const EMAILJS_TEMPLATE_ID = "template_xfziflr";
+
+/*
+  Your EmailJS template should contain variables like:
+  {{to_email}}
+  {{otp_code}}
+  {{app_name}}
+  {{expiry_minutes}}
+
+  Set the template's "To Email" to {{to_email}}.
+*/
+
+const APP_NAME = "Secure Verify";
+const OTP_LENGTH = 6;
+const OTP_VALID_SECONDS = 300;
+const RESEND_SECONDS = 30;
+
+let generatedOTP = "";
+let otpCreatedAt = 0;
+let expiryTimer = null;
+let resendTimer = null;
+
+const email = document.getElementById("email");
+const sendBtn = document.getElementById("sendBtn");
+const emailStep = document.getElementById("emailStep");
+const emailMessage = document.getElementById("emailMessage");
+const otpSection = document.getElementById("otpSection");
+const emailPreview = document.getElementById("emailPreview");
+const otpMessage = document.getElementById("otpMessage");
+const otpRow = document.getElementById("otpRow");
+const otpBoxes = [...document.querySelectorAll(".otp-box")];
+const verifyBtn = document.getElementById("verifyBtn");
+const resendBtn = document.getElementById("resendBtn");
+const timer = document.getElementById("timer");
+const timerLabel = document.getElementById("timerLabel");
+const changeEmail = document.getElementById("changeEmail");
+const formView = document.getElementById("formView");
+const successView = document.getElementById("successView");
+
+// EmailJS intentionally disabled in demo mode.
+
+function setMessage(el, text, type="") {
+  el.textContent = text;
+  el.className = "message show " + type;
+}
+
+function clearMessage(el) {
+  el.textContent = "";
+  el.className = "message";
+}
+
+function setLoading(button, loading) {
+  button.classList.toggle("loading", loading);
+  button.disabled = loading;
+}
+
+function randomOTP() {
+  const array = new Uint32Array(1);
+  crypto.getRandomValues(array);
+  return String(array[0] % 1000000).padStart(6, "0");
+}
+
+function maskedEmail(value) {
+  const [user, domain] = value.split("@");
+  if (!domain || user.length < 3) return value;
+  return user[0] + "••••" + user.slice(-1) + "@" + domain;
+}
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60).toString().padStart(2, "0");
+  const s = (seconds % 60).toString().padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+function resetOTPBoxes() {
+  otpBoxes.forEach(box => {
+    box.value = "";
+    box.classList.remove("filled","pop");
+  });
+  verifyBtn.disabled = true;
+}
+
+function startExpiryTimer() {
+  clearInterval(expiryTimer);
+  let remaining = OTP_VALID_SECONDS;
+  timer.textContent = formatTime(remaining);
+
+  expiryTimer = setInterval(() => {
+    remaining--;
+    timer.textContent = formatTime(Math.max(remaining, 0));
+
+    if (remaining <= 0) {
+      clearInterval(expiryTimer);
+      setMessage(otpMessage, "⏰ Demo timer finished. You can still verify any 6 digits.", "error");
+      timerLabel.innerHTML = "Demo timer finished";
+      updateVerifyState();
+      startResendTimer();
+    }
+  }, 1000);
+}
+
+function startResendTimer() {
+  clearInterval(resendTimer);
+  let remaining = RESEND_SECONDS;
+  resendBtn.disabled = true;
+  resendBtn.textContent = `Resend in ${remaining}s`;
+
+  resendTimer = setInterval(() => {
+    remaining--;
+    if (remaining <= 0) {
+      clearInterval(resendTimer);
+      resendBtn.disabled = false;
+      resendBtn.textContent = "Resend Code";
+      return;
+    }
+    resendBtn.textContent = `Resend in ${remaining}s`;
+  }, 1000);
+}
+
+async function sendOTP() {
+  const target = email.value.trim();
+
+  if (!target || !email.checkValidity()) {
+    setMessage(emailMessage, "⚠️ Please enter a valid email address.", "error");
+    email.focus();
+    return;
+  }
+
+  // Demo mode: no real email is sent.
+  // Any 6-digit numeric code will be accepted.
+  setLoading(sendBtn, true);
+  clearMessage(emailMessage);
+
+  setTimeout(() => {
+    emailPreview.textContent = maskedEmail(target);
+    emailStep.querySelector(".field-label").style.display = "none";
+    emailStep.querySelector(".email-wrap").style.display = "none";
+    sendBtn.style.display = "none";
+
+    otpSection.classList.add("show");
+    generatedOTP = "demo";
+    resetOTPBoxes();
+    updateVerifyState();
+    startExpiryTimer();
+    startResendTimer();
+
+    setMessage(emailMessage, "✅ Verification screen ready — enter any 6 digits.", "success");
+    setTimeout(() => clearMessage(emailMessage), 2600);
+
+    setTimeout(() => otpBoxes[0].focus(), 250);
+    setLoading(sendBtn, false);
+  }, 650);
+}
+
+function currentOTP() {
+  return otpBoxes.map(b => b.value).join("");
+}
+
+function updateVerifyState() {
+  verifyBtn.disabled = !/^\d{6}$/.test(currentOTP());
+}
+
+otpBoxes.forEach((box, index) => {
+  box.addEventListener("input", () => {
+    const clean = box.value.replace(/\D/g, "");
+    box.value = clean.slice(-1);
+
+    if (box.value) {
+      box.classList.add("filled","pop");
+      setTimeout(() => box.classList.remove("pop"), 250);
+      if (index < otpBoxes.length - 1) otpBoxes[index + 1].focus();
+    } else {
+      box.classList.remove("filled");
+    }
+
+    if (otpMessage.classList.contains("error")) clearMessage(otpMessage);
+    updateVerifyState();
+  });
+
+  box.addEventListener("keydown", e => {
+    if (e.key === "Backspace" && !box.value && index > 0) {
+      otpBoxes[index - 1].value = "";
+      otpBoxes[index - 1].classList.remove("filled");
+      otpBoxes[index - 1].focus();
+      updateVerifyState();
+    }
+    if (e.key === "ArrowLeft" && index > 0) otpBoxes[index - 1].focus();
+    if (e.key === "ArrowRight" && index < otpBoxes.length - 1) otpBoxes[index + 1].focus();
+  });
+
+  box.addEventListener("paste", e => {
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData)
+      .getData("text").replace(/\D/g, "").slice(0, OTP_LENGTH);
+
+    text.split("").forEach((digit, i) => {
+      otpBoxes[i].value = digit;
+      otpBoxes[i].classList.add("filled");
+    });
+
+    const nextEmpty = otpBoxes.findIndex(b => !b.value);
+    (nextEmpty === -1 ? otpBoxes.at(-1) : otpBoxes[nextEmpty]).focus();
+    updateVerifyState();
+  });
+
+  box.addEventListener("focus", () => box.select());
+});
+
+
+const emailTestBtn = document.getElementById("emailTestBtn");
+if (emailTestBtn) {
+  emailTestBtn.addEventListener("click", async () => {
+    const target = email.value.trim();
+    if (!target || !email.checkValidity()) {
+      setMessage(emailMessage, "⚠️ Enter a valid Gmail address first.", "error");
+      email.focus();
+      return;
+    }
+
+    setLoading(emailTestBtn, true);
+    try {
+      await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+        to_email: target,
+        otp_code: "123456",
+        app_name: APP_NAME,
+        expiry_minutes: "5"
+      });
+      setMessage(emailMessage, "✅ Test email sent. Check your Gmail Inbox/Spam.", "success");
+    } catch (error) {
+      console.error("EmailJS test failed:", error);
+      const detail = error && (error.text || error.message) ? (error.text || error.message) : String(error);
+      setMessage(emailMessage, `❌ Test failed: ${detail}`, "error");
+    } finally {
+      setLoading(emailTestBtn, false);
+    }
+  });
+}
+
+sendBtn.addEventListener("click", sendOTP);
+email.addEventListener("keydown", e => {
+  if (e.key === "Enter") sendOTP();
+});
+
+
+function celebrateVerification() {
+  const icons = ["🎉","✨","🔐","⭐","💜","🚀","✅","🛡️"];
+  for (let i = 0; i < 26; i++) {
+    const el = document.createElement("span");
+    el.className = "celebrate";
+    el.textContent = icons[Math.floor(Math.random() * icons.length)];
+    el.style.left = (45 + Math.random() * 10) + "vw";
+    el.style.top = (42 + Math.random() * 10) + "vh";
+    el.style.setProperty("--x", ((Math.random() - 0.5) * 420) + "px");
+    el.style.setProperty("--y", ((Math.random() - 0.5) * 360 - 100) + "px");
+    el.style.setProperty("--r", ((Math.random() - 0.5) * 160) + "deg");
+    el.style.animationDelay = (Math.random() * .22) + "s";
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1900);
+  }
+}
+
+verifyBtn.addEventListener("click", () => {
+  const code = currentOTP();
+
+  // Demo mode: any six numeric digits are accepted.
+  if (!/^\d{6}$/.test(code)) {
+    setMessage(otpMessage, "🔢 Please enter all 6 digits.", "error");
+    updateVerifyState();
+    return;
+  }
+
+  setLoading(verifyBtn, true);
+  clearMessage(otpMessage);
+
+  setTimeout(() => {
+    if (/^\d{6}$/.test(code)) {
+      clearInterval(expiryTimer);
+      clearInterval(resendTimer);
+      formView.style.display = "none";
+      successView.classList.add("show");
+      celebrateVerification();
+    } else {
+      setLoading(verifyBtn, false);
+      setMessage(otpMessage, "❌ Incorrect code. Please check your email and try again.", "error");
+      otpRow.classList.remove("shake");
+      void otpRow.offsetWidth;
+      otpRow.classList.add("shake");
+      otpBoxes.forEach(b => {
+        b.value = "";
+        b.classList.remove("filled");
+      });
+      otpBoxes[0].focus();
+      updateVerifyState();
+    }
+  }, 650);
+});
+
+resendBtn.addEventListener("click", () => {
+  resetOTPBoxes();
+  clearMessage(otpMessage);
+  startExpiryTimer();
+  startResendTimer();
+  setMessage(otpMessage, "🔄 New verification attempt started. Any 6 digits will work.", "success");
+  setTimeout(() => clearMessage(otpMessage), 2600);
+  otpBoxes[0].focus();
+});
+
+changeEmail.addEventListener("click", e => {
+  e.preventDefault();
+  clearInterval(expiryTimer);
+  clearInterval(resendTimer);
+  generatedOTP = "";
+  otpSection.classList.remove("show");
+  emailStep.querySelector(".field-label").style.display = "block";
+  emailStep.querySelector(".email-wrap").style.display = "block";
+  sendBtn.style.display = "block";
+  sendBtn.disabled = false;
+  resetOTPBoxes();
+  clearMessage(otpMessage);
+  clearMessage(emailMessage);
+  timerLabel.innerHTML = 'Code expires in <span class="timer" id="timer">05:00</span>';
+});
+</script>
+</body>
+</html>
